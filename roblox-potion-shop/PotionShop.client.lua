@@ -64,6 +64,30 @@ local guideSize=Instance.new("UISizeConstraint"); guideSize.MaxSize=Vector2.new(
 guide.Size=UDim2.new(.9,0,0,55); guide.AnchorPoint=Vector2.new(.5,1); guide.Position=UDim2.new(.5,0,1,-12)
 local function updateGuideVisibility() guide.Visible=not frame.Visible end
 frame:GetPropertyChangedSignal("Visible"):Connect(updateGuideVisibility); updateGuideVisibility()
+-- The recipe book is available both in the shop and while exploring. Its
+-- contents come from the same server-side recipes used to validate brewing.
+local bookButton=button(gui,"Recipe book",UDim2.new(1,-150,0,62),UDim2.fromOffset(135,40),Color3.fromRGB(104,83,115))
+local book=Instance.new("Frame"); book.Name="RecipeBook"; book.AnchorPoint=Vector2.new(.5,.5); book.Position=UDim2.fromScale(.5,.5); book.Size=UDim2.fromScale(.9,.75); book.BackgroundColor3=Color3.fromRGB(41,48,42); book.Visible=false; book.ZIndex=5; book.Parent=gui; corner(book,14)
+local bookLimit=Instance.new("UISizeConstraint"); bookLimit.MaxSize=Vector2.new(520,520); bookLimit.Parent=book
+local bookTitle=label(book,"✦  Potion recipe book",23,UDim2.new(.06,0,.03,0),UDim2.new(.7,0,.1,0)); bookTitle.Font=Enum.Font.GothamBold; bookTitle.TextXAlignment=Enum.TextXAlignment.Left; bookTitle.TextScaled=true; bookTitle.ZIndex=6
+local closeBook=button(book,"Close",UDim2.new(.78,0,.03,0),UDim2.new(.17,0,.1,0),Color3.fromRGB(95,102,86)); closeBook.ZIndex=6; closeBook.TextScaled=true
+local bookList=Instance.new("ScrollingFrame"); bookList.Position=UDim2.new(.06,0,.17,0); bookList.Size=UDim2.new(.88,0,.77,0); bookList.BackgroundTransparency=1; bookList.BorderSizePixel=0; bookList.ScrollBarThickness=6; bookList.AutomaticCanvasSize=Enum.AutomaticSize.Y; bookList.CanvasSize=UDim2.new(); bookList.ZIndex=6; bookList.Parent=book
+local bookLayout=Instance.new("UIListLayout"); bookLayout.Padding=UDim.new(0,8); bookLayout.SortOrder=Enum.SortOrder.LayoutOrder; bookLayout.Parent=bookList
+local function setBookVisible(visible)
+ book.Visible=visible
+ if visible then frame.Visible=false; toggle.Text="Open shop" end
+end
+bookButton.Activated:Connect(function() setBookVisible(not book.Visible) end)
+closeBook.Activated:Connect(function() setBookVisible(false) end)
+toggle.Activated:Connect(function() if frame.Visible then book.Visible=false end end)
+local function updateBook(recipes)
+ for _,child in ipairs(bookList:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+ for index,recipe in ipairs(recipes) do
+  local row=Instance.new("Frame"); row.Size=UDim2.new(1,-8,0,76); row.BackgroundColor3=Color3.fromRGB(57,70,57); row.LayoutOrder=index; row.ZIndex=6; row.Parent=bookList; corner(row,8)
+  local title=label(row,recipe.name,17,UDim2.new(.04,0,.08,0),UDim2.new(.9,0,.4,0)); title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=Enum.Font.GothamBold; title.TextScaled=true; title.ZIndex=7
+  local details=label(row,table.concat(recipe.ingredients,"  +  ").."   •   "..recipe.reward.." coins",14,UDim2.new(.04,0,.53,0),UDim2.new(.9,0,.34,0),Color3.fromRGB(223,210,166)); details.TextXAlignment=Enum.TextXAlignment.Left; details.TextScaled=true; details.ZIndex=7
+ end
+end
 local npc, lastCustomerId
 local npcFolder=Instance.new("Folder"); npcFolder.Name="MyPotionCustomers"; npcFolder.Parent=workspace
 local function makePart(model,name,size,offset,color)
@@ -107,6 +131,7 @@ end
 remote.OnClientEvent:Connect(function(kind,s)
  if kind~="state" then return end
  if s.customerId~=lastCustomerId then lastCustomerId=s.customerId; showCustomer(s) end
+ updateBook(s.recipes)
  timerEnd=os.clock()+s.timeLeft
  for _,item in ipairs(ingredients) do ingredientButtons[item[1]].Text=item[2].."\n"..item[1].." ×"..(s.inventory[item[1]] or 0) end
  upgrade.Text=s.upgrade>=3 and "Lounge fully upgraded" or ("Upgrade lounge: "..s.upgradeCost.." coins (+20s)")

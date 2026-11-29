@@ -11,9 +11,9 @@ A Roblox shopkeeping game: explore Moonlit Valley, gather ingredients, brew the 
 
 ## How to play
 
-- Customers wait 150 seconds, then leave and a new customer arrives. The timer remains visible while exploring.
-- Look for moonflowers in the western meadow, berries in the eastern grove, mint by the northern brook, mushrooms in the southern woods, and crystals in the southeastern hollow. Each area has multiple gather spots; each spot regrows after eight seconds per player.
-- Select the two ingredients shown in the order. Clearing is free; brewing consumes them, including on a wrong recipe. Serve the finished potion at the shop for coins.
+- Customers wait 240 seconds, then leave and a new customer arrives. The timer remains visible while exploring.
+- Look for moonflowers in the western meadow, berries in the eastern grove, mint by the northern brook, mushrooms in the southern woods, and crystals in the southeastern hollow. The gathering areas are spread across a larger valley, and each has multiple gather spots; each spot regrows after eight seconds per player.
+- Open the **Recipe book** at any time to see every potion, its ingredients, and its reward. Select the two ingredients shown in the order. Clearing is free; brewing consumes them, including on a wrong recipe. Serve the finished potion at the shop for coins.
 - Spend coins on up to three lounge upgrades, each adding 20 seconds to customer patience. Your current customer gains the time immediately.
 - Every player has an independent customer, inventory, coins, and gathering cooldowns. Customers are visible locally to their shopkeeper. Coins and upgrades reset when the player leaves; this version does not use DataStore.
 

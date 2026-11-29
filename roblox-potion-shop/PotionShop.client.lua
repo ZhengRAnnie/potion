@@ -21,7 +21,7 @@ local score=label(frame,"",14,UDim2.new(.60,0,.03,0),UDim2.new(.36,0,.06,0)); sc
 local customer=label(frame,"",22,UDim2.new(.05,0,.11,0),UDim2.new(.9,0,.08,0)); customer.Font=Enum.Font.GothamBold; customer.TextScaled=true
 local order=label(frame,"",16,UDim2.new(.06,0,.2,0),UDim2.new(.88,0,.08,0))
 local hint=label(frame,"",14,UDim2.new(.06,0,.29,0),UDim2.new(.88,0,.08,0),Color3.fromRGB(211,195,152))
-local shelf=label(frame,"YOUR INGREDIENTS • FIND MORE OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold; shelf.TextScaled=true
+local shelf=label(frame,"YOUR INVENTORY • CLICK INGREDIENTS OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold; shelf.TextScaled=true
 local ingredients={{"Moonflower","🌼"},{"Berry","🫐"},{"Mint","🌿"},{"Mushroom","🍄"},{"Crystal","💎"}}
 local ingredientButtons={}
 for i,item in ipairs(ingredients) do
@@ -39,7 +39,7 @@ local clear=button(frame,"Clear",UDim2.new(.07,0,.8,0),UDim2.new(.25,0,.105,0),C
 local brew=button(frame,"Hold E at table",UDim2.new(.375,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(151,118,72))
 local serve=button(frame,"Serve customer",UDim2.new(.68,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(91,130,88))
 clear.Activated:Connect(function() remote:FireServer("clear") end)
-brew.Activated:Connect(function() message.Text="Select two ingredients, hide the shop panel, then hold E at the brewing table." end)
+brew.Activated:Connect(function() message.Text="Select two ingredients, hide the panel, then hold E at the cauldron." end)
 serve.Activated:Connect(function() remote:FireServer("serve") end)
 -- A client-local customer lets each player see their own order without crowding
 -- other players' counters. The server remains responsible for orders and coins.
@@ -138,10 +138,11 @@ remote.OnClientEvent:Connect(function(kind,s)
  score.Text="🪙 "..s.coins.."   •   Served "..s.served
  customer.Text="☻  "..s.customer.." is at the counter!"
  order.Text='“Could I have a '..s.order..', please?”'
- hint.Text="Recipe: "..table.concat(s.ingredients,"  +  ").."  •  Brew at the shop table"
+ hint.Text="Recipe: "..table.concat(s.ingredients,"  +  ").."  •  Brew at the cauldron"
  selected.Text="Cauldron:  "..(#s.selected>0 and table.concat(s.selected,"  +  ") or "empty")
  message.Text=s.message
  serve.BackgroundColor3=s.canServe and Color3.fromRGB(91,150,88) or Color3.fromRGB(67,78,65)
 end)
 remote:FireServer("ready")
+
 

@@ -21,10 +21,12 @@ local score=label(frame,"",14,UDim2.new(.62,0,.03,0),UDim2.new(.34,0,.06,0)); sc
 local customer=label(frame,"",22,UDim2.new(.05,0,.11,0),UDim2.new(.9,0,.08,0)); customer.Font=Enum.Font.GothamBold
 local order=label(frame,"",16,UDim2.new(.06,0,.2,0),UDim2.new(.88,0,.08,0))
 local hint=label(frame,"",14,UDim2.new(.06,0,.29,0),UDim2.new(.88,0,.08,0),Color3.fromRGB(211,195,152))
-local shelf=label(frame,"INGREDIENT SHELF",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold
+local shelf=label(frame,"YOUR INGREDIENTS • FIND MORE OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold
 local ingredients={{"Moonflower","🌼"},{"Berry","🫐"},{"Mint","🌿"},{"Mushroom","🍄"},{"Crystal","💎"}}
+local ingredientButtons={}
 for i,item in ipairs(ingredients) do
  local b=button(frame,item[2].."\n"..item[1],UDim2.new(.04+(i-1)*.185,0,.44,0),UDim2.new(.17,0,.12,0))
+ ingredientButtons[item[1]]=b
  b.Activated:Connect(function() remote:FireServer("add",item[1]) end)
 end
 local selected=label(frame,"",16,UDim2.new(.05,0,.59,0),UDim2.new(.9,0,.07,0)); selected.Font=Enum.Font.GothamBold
@@ -37,6 +39,16 @@ brew.Activated:Connect(function() remote:FireServer("brew") end)
 serve.Activated:Connect(function() remote:FireServer("serve") end)
 -- A client-local customer lets each player see their own order without crowding
 -- other players' counters. The server remains responsible for orders and coins.
+local timer=label(gui,"",16,UDim2.new(.5,-100,0,10),UDim2.fromOffset(200,35),Color3.fromRGB(255,225,165)); timer.BackgroundColor3=Color3.fromRGB(32,43,38); timer.BackgroundTransparency=.1; corner(timer,8)
+local timerEnd=0
+task.spawn(function()
+ while gui.Parent do
+  local remaining=math.max(0,math.ceil(timerEnd-os.clock()))
+  timer.Text="Customer waits: "..remaining.."s"
+  timer.TextColor3=remaining<=15 and Color3.fromRGB(255,135,120) or Color3.fromRGB(255,225,165)
+  task.wait(.2)
+ end
+end)
 local npc, lastCustomerId
 local npcFolder=Instance.new("Folder"); npcFolder.Name="MyPotionCustomers"; npcFolder.Parent=workspace
 local function makePart(model,name,size,offset,color)
@@ -80,6 +92,8 @@ end
 remote.OnClientEvent:Connect(function(kind,s)
  if kind~="state" then return end
  if s.customerId~=lastCustomerId then lastCustomerId=s.customerId; showCustomer(s) end
+ timerEnd=os.clock()+s.timeLeft
+ for _,item in ipairs(ingredients) do ingredientButtons[item[1]].Text=item[2].."\n"..item[1].." ×"..(s.inventory[item[1]] or 0) end
  score.Text="🪙 "..s.coins.."   •   Served "..s.served
  customer.Text="☻  "..s.customer.." is at the counter!"
  order.Text='“Could I have a '..s.order..', please?”'

@@ -1,12 +1,20 @@
-# Moonlit Potion Shop — Roblox prototype
+# Moonlit Potion Shop
 
-A playable shopkeeper prototype: customers request one of five potions, you find ingredients around the shop, choose two to brew the order, then serve the customer to earn coins before their 90-second patience timer runs out. New customers arrive automatically. Each player gets their own orders and score. Recipes and rewards are checked on the server.
+A Roblox shopkeeping game: explore Moonlit Valley, gather ingredients, brew the potion a customer requests, and serve it before their patience runs out. Earn coins and upgrade the customer lounge for more time.
 
-## Set up in Roblox Studio
+## Install in Roblox Studio
 
-1. Create a new experience using the Baseplate template.
-2. In **ServerScriptService**, insert a **Script**, name it `PotionShop`, and replace its contents with `PotionShop.server.lua`.
-3. In **StarterPlayer > StarterPlayerScripts**, insert a **LocalScript**, name it `PotionShopUI`, and replace its contents with `PotionShop.client.lua`.
-4. Press **Play**. The server creates a simple shop and spawn point automatically. Click **Hide shop**, explore around the outside of the building, and use the **Gather** prompts on the glowing ingredients. Each ingredient can be gathered again after 8 seconds. Open the shop, choose two collected ingredients, then **Brew potion** and **Serve customer** before the timer reaches zero. Brewing consumes the ingredients, even for an incorrect recipe; clearing the cauldron does not.
+1. Create a new **Baseplate** experience. Remove the default SpawnLocation if present so players spawn inside the shop. The game builds its own map at the origin; use an otherwise empty place.
+2. Insert a **Script** in **ServerScriptService**, name it `PotionShop`, and replace its contents with `PotionShop.server.lua`.
+3. Insert a **LocalScript** in **StarterPlayer > StarterPlayerScripts**, name it `PotionShopUI`, and replace its contents with `PotionShop.client.lua`.
+4. Press **Play**. Hide the shop panel to explore, and use the Gather prompts near ingredients. Open the panel to select ingredients; return to the shop to brew and serve.
 
-A visible customer arrives at the counter with their order above their head, then leaves when served. Each player sees their own customer locally; orders and rewards are still checked on the server. Use **Hide shop** to see the shop more clearly. Coins reset when a player leaves. The shop parts are generated at the origin, so start with an empty baseplate. You can replace the generated shop with your own builds by editing the world-building section of the server script.
+## How to play
+
+- Customers wait 150 seconds, then leave and a new customer arrives. The timer remains visible while exploring.
+- Look for moonflowers in the western meadow, berries in the eastern grove, mint by the northern brook, mushrooms in the southern woods, and crystals in the southeastern hollow. Each area has multiple gather spots; each spot regrows after eight seconds per player.
+- Select the two ingredients shown in the order. Clearing is free; brewing consumes them, including on a wrong recipe. Serve the finished potion at the shop for coins.
+- Spend coins on up to three lounge upgrades, each adding 20 seconds to customer patience. Your current customer gains the time immediately.
+- Every player has an independent customer, inventory, coins, and gathering cooldowns. Customers are visible locally to their shopkeeper. Coins and upgrades reset when the player leaves; this version does not use DataStore.
+
+The map is generated from Roblox parts at runtime, without external models or assets. Edit the map-building section of the server script to customize it.

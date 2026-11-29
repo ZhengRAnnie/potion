@@ -1,10 +1,21 @@
 -- Place in StarterPlayer > StarterPlayerScripts as a LocalScript.
 local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
-local TweenService=game:GetService("TweenService")
+local TweenService=game:GetService("TweenServ ice")
 local player=Players.LocalPlayer
-local remote=ReplicatedStorage:WaitForChild("PotionShopEvent")
-local gui=Instance.new("ScreenGui"); gui.Name="PotionShopUI"; gui.ResetOnSpawn=false; gui.Parent=player:WaitForChild("PlayerGui")
+local playerGui=player:WaitForChild("PlayerGui")
+-- Show a useful error if the server script did not start, rather than waiting
+-- forever on an invisible interface. The notice disappears if it recovers.
+local function waitForRequired(parent,name,description)
+ local result=parent:WaitForChild(name,10)
+ if result then return result end
+ local notice=Instance.new("ScreenGui"); notice.Name="PotionShopLoadingNotice"; notice.ResetOnSpawn=false; notice.Parent=playerGui
+ local text=Instance.new("TextLabel"); text.Size=UDim2.new(.9,0,0,90); text.Position=UDim2.new(.05,0,.15,0); text.BackgroundColor3=Color3.fromRGB(70,43,43); text.TextColor3=Color3.new(1,1,1); text.Font=Enum.Font.GothamBold; text.TextSize=16; text.TextWrapped=true; text.Text="Potion Shop is waiting for "..description..". Check that PotionShop is a Script in ServerScriptService, then check View > Output for errors."; text.Parent=notice
+ warn("Potion Shop: missing "..description.." ("..name.."). Check ServerScriptService and Output.")
+ result=parent:WaitForChild(name); notice:Destroy(); return result
+end
+local remote=waitForRequired(ReplicatedStorage,"PotionShopEvent","the server")
+local gui=Instance.new("ScreenGui"); gui.Name="PotionShopUI"; gui.ResetOnSpawn=false; gui.Parent=playerGui
 local function corner(parent, radius) local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,radius or 12); c.Parent=parent end
 local function label(parent,text,size,pos,dim,color)
  local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.Text=text; l.TextColor3=color or Color3.fromRGB(246,237,218); l.Font=Enum.Font.Gotham; l.TextSize=size; l.TextWrapped=true; l.Size=dim; l.Position=pos; l.Parent=parent; return l
@@ -89,8 +100,8 @@ local function updateBook(recipes)
  end
 end
 -- Each player sees their own cauldron contents without changing the shop panel.
-local world=workspace:WaitForChild("MoonlitValley")
-local cauldron=world:WaitForChild("Cauldron")
+local world=waitForRequired(workspace,"MoonlitValley","the shop map")
+local cauldron=waitForRequired(world,"Cauldron","the cauldron")
 local contentsBillboard=Instance.new("BillboardGui"); contentsBillboard.Name="MyCauldronContents"; contentsBillboard.Adornee=cauldron; contentsBillboard.Size=UDim2.fromOffset(230,70); contentsBillboard.StudsOffset=Vector3.new(0,4,0); contentsBillboard.AlwaysOnTop=true; contentsBillboard.MaxDistance=35; contentsBillboard.Parent=gui
 local contentsText=Instance.new("TextLabel"); contentsText.Size=UDim2.fromScale(1,1); contentsText.BackgroundColor3=Color3.fromRGB(32,43,38); contentsText.BackgroundTransparency=.1; contentsText.TextColor3=Color3.fromRGB(255,244,219); contentsText.Font=Enum.Font.GothamBold; contentsText.TextSize=14; contentsText.TextWrapped=true; contentsText.Text="Cauldron: empty\nEquip an ingredient and hold E"; contentsText.Parent=contentsBillboard; corner(contentsText,8)
 local npc, lastCustomerId

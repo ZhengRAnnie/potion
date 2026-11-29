@@ -88,6 +88,11 @@ local function updateBook(recipes)
   local details=label(row,table.concat(recipe.ingredients,"  +  ").."   •   "..recipe.reward.." coins",14,UDim2.new(.04,0,.53,0),UDim2.new(.9,0,.34,0),Color3.fromRGB(223,210,166)); details.TextXAlignment=Enum.TextXAlignment.Left; details.TextScaled=true; details.ZIndex=7
  end
 end
+-- Each player sees their own cauldron contents without changing the shop panel.
+local world=workspace:WaitForChild("MoonlitValley")
+local cauldron=world:WaitForChild("Cauldron")
+local contentsBillboard=Instance.new("BillboardGui"); contentsBillboard.Name="MyCauldronContents"; contentsBillboard.Adornee=cauldron; contentsBillboard.Size=UDim2.fromOffset(230,70); contentsBillboard.StudsOffset=Vector3.new(0,4,0); contentsBillboard.AlwaysOnTop=true; contentsBillboard.MaxDistance=35; contentsBillboard.Parent=gui
+local contentsText=Instance.new("TextLabel"); contentsText.Size=UDim2.fromScale(1,1); contentsText.BackgroundColor3=Color3.fromRGB(32,43,38); contentsText.BackgroundTransparency=.1; contentsText.TextColor3=Color3.fromRGB(255,244,219); contentsText.Font=Enum.Font.GothamBold; contentsText.TextSize=14; contentsText.TextWrapped=true; contentsText.Text="Cauldron: empty\nEquip an ingredient and hold E"; contentsText.Parent=contentsBillboard; corner(contentsText,8)
 local npc, lastCustomerId
 local npcFolder=Instance.new("Folder"); npcFolder.Name="MyPotionCustomers"; npcFolder.Parent=workspace
 local function makePart(model,name,size,offset,color)
@@ -131,6 +136,7 @@ end
 remote.OnClientEvent:Connect(function(kind,s)
  if kind~="state" then return end
  if s.customerId~=lastCustomerId then lastCustomerId=s.customerId; showCustomer(s) end
+ contentsText.Text=s.canServe and "Cauldron: potion ready!" or ("Cauldron: "..(#s.selected>0 and table.concat(s.selected," + ") or "empty").."\n"..(#s.selected==2 and "Unequip and hold E to brew" or "Equip an ingredient and hold E"))
  updateBook(s.recipes)
  timerEnd=os.clock()+s.timeLeft
  for _,item in ipairs(ingredients) do ingredientButtons[item[1]].Text=item[2].."\n"..item[1].." ×"..(s.inventory[item[1]] or 0) end
@@ -144,5 +150,6 @@ remote.OnClientEvent:Connect(function(kind,s)
  serve.BackgroundColor3=s.canServe and Color3.fromRGB(91,150,88) or Color3.fromRGB(67,78,65)
 end)
 remote:FireServer("ready")
+
 
 

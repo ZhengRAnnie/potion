@@ -50,6 +50,7 @@ for _,x in ipairs({-12,12}) do
   bottle.Transparency=.25; bottle.CanCollide=false
  end
 end
+part("BrewingTable",Vector3.new(6,1,6),Vector3.new(-9,0,-5),Color3.fromRGB(134,91,63))
 local cauldron=ball("Cauldron",Vector3.new(4,3,4),Vector3.new(-9,2,-5),Color3.fromRGB(40,50,43),Enum.Material.Metal)
 local brew=part("BubblingBrew",Vector3.new(3.1,.15,3.1),Vector3.new(-9,3.3,-5),Color3.fromRGB(129,208,154),Enum.Material.Neon); brew.CanCollide=false
 local spawn=Instance.new("SpawnLocation"); spawn.Name="ShopSpawn"; spawn.Size=Vector3.new(5,1,5); spawn.Position=Vector3.new(0,1.1,-6); spawn.Anchored=true; spawn.Neutral=true; spawn.Transparency=1; spawn.Parent=world
@@ -142,6 +143,25 @@ local function newCustomer(s)
  s.recipe=rng:NextInteger(1,#recipes)
  s.selected={}; s.brewed=false; s.deadline=os.clock()+WAIT_SECONDS+s.upgrade*20
 end
+-- Brewing is triggered only by the table prompt, never by a client remote.
+local brewingPrompt=Instance.new("ProximityPrompt")
+brewingPrompt.Name="BrewPotion"; brewingPrompt.ActionText="Brew potion"; brewingPrompt.ObjectText="Brewing table"
+brewingPrompt.KeyboardKeyCode=Enum.KeyCode.E; brewingPrompt.HoldDuration=1.5; brewingPrompt.MaxActivationDistance=8; brewingPrompt.RequiresLineOfSight=false; brewingPrompt.Parent=cauldron
+brewingPrompt.Triggered:Connect(function(player)
+ local s=sessions[player]; if not s then return end
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not root or (root.Position-cauldron.Position).Magnitude>10 then return end
+ if os.clock()>=s.deadline then
+  local name=s.customer; newCustomer(s); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
+ end
+ if s.brewed then snapshot(player,"Your potion is ready. Serve it to your customer!"); return end
+ if #s.selected~=2 then snapshot(player,"Open the shop panel and select two ingredients first."); return end
+ for _,item in ipairs(s.selected) do s.inventory[item]-=1 end
+ local needed=recipes[s.recipe].ingredients
+ local correct=(s.selected[1]==needed[1] and s.selected[2]==needed[2]) or (s.selected[1]==needed[2] and s.selected[2]==needed[1])
+ if correct then s.brewed=true; snapshot(player,"Perfect! Your potion is ready to serve.")
+ else s.selected={}; snapshot(player,"That combination fizzled! Check the recipe and try again.") end
+end)
 local function start(player)
  if sessions[player] then return end
  local s={coins=0,served=0,upgrade=0,inventory={Moonflower=0,Berry=0,Mint=0,Mushroom=0,Crystal=0},gatheredAt={}}; sessions[player]=s; newCustomer(s)
@@ -180,15 +200,6 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   end
   snapshot(player)
  elseif action=="clear" and not s.brewed then s.selected={}; snapshot(player,"Cauldron cleared. Try a new combination.")
- elseif action=="brew" and not s.brewed then
-  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-  if not root or (root.Position-Vector3.new(0,2,0)).Magnitude>22 then snapshot(player,"Return to your shop before brewing."); return end
-  if #s.selected~=2 then snapshot(player,"Add two ingredients first!"); return end
-  for _,item in ipairs(s.selected) do s.inventory[item]-=1 end
-  local needed=recipes[s.recipe].ingredients
-  local correct=(s.selected[1]==needed[1] and s.selected[2]==needed[2]) or (s.selected[1]==needed[2] and s.selected[2]==needed[1])
-  if correct then s.brewed=true; snapshot(player,"Perfect! Your potion is ready to serve.")
-  else s.selected={}; snapshot(player,"That combination fizzled! Check the recipe and try again.") end
  elseif action=="serve" and s.brewed then
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
   if not root or (root.Position-Vector3.new(0,2,3)).Magnitude>22 then snapshot(player,"Return to the shop counter to serve your customer."); return end
@@ -197,4 +208,5 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")
  end
 end)
+
 

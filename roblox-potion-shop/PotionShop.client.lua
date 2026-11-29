@@ -1,6 +1,7 @@
 -- Place in StarterPlayer > StarterPlayerScripts as a LocalScript.
 local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local TweenService=game:GetService("TweenService")
 local player=Players.LocalPlayer
 local remote=ReplicatedStorage:WaitForChild("PotionShopEvent")
 local gui=Instance.new("ScreenGui"); gui.Name="PotionShopUI"; gui.ResetOnSpawn=false; gui.Parent=player:WaitForChild("PlayerGui")
@@ -12,6 +13,8 @@ local function button(parent,text,pos,dim,color)
  local b=Instance.new("TextButton"); b.Text=text; b.Size=dim; b.Position=pos; b.BackgroundColor3=color or Color3.fromRGB(75,105,79); b.TextColor3=Color3.fromRGB(255,248,231); b.Font=Enum.Font.GothamBold; b.TextSize=15; b.TextWrapped=true; b.Parent=parent; corner(b,8); return b
 end
 local frame=Instance.new("Frame"); frame.Name="ShopPanel"; frame.Size=UDim2.new(0.92,0,0.86,0); frame.Position=UDim2.new(0.04,0,0.07,0); frame.BackgroundColor3=Color3.fromRGB(32,43,38); frame.BackgroundTransparency=0.04; frame.Parent=gui; corner(frame,16)
+local toggle=Instance.new("TextButton"); toggle.Name="ToggleShop"; toggle.Size=UDim2.new(0,135,0,40); toggle.Position=UDim2.new(1,-150,0,15); toggle.Text="Hide shop"; toggle.BackgroundColor3=Color3.fromRGB(75,105,79); toggle.TextColor3=Color3.new(1,1,1); toggle.Font=Enum.Font.GothamBold; toggle.TextSize=14; toggle.Parent=gui; corner(toggle,8)
+toggle.Activated:Connect(function() frame.Visible=not frame.Visible; toggle.Text=frame.Visible and "Hide shop" or "Open shop" end)
 local constraint=Instance.new("UISizeConstraint"); constraint.MaxSize=Vector2.new(760,650); constraint.Parent=frame
 local title=label(frame,"✦  MOONLIT POTION SHOP",20,UDim2.new(.04,0,.025,0),UDim2.new(.7,0,.07,0)); title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=Enum.Font.GothamBold
 local score=label(frame,"",14,UDim2.new(.62,0,.03,0),UDim2.new(.34,0,.06,0)); score.TextXAlignment=Enum.TextXAlignment.Right
@@ -32,8 +35,51 @@ local serve=button(frame,"Serve customer",UDim2.new(.68,0,.8,0),UDim2.new(.25,0,
 clear.Activated:Connect(function() remote:FireServer("clear") end)
 brew.Activated:Connect(function() remote:FireServer("brew") end)
 serve.Activated:Connect(function() remote:FireServer("serve") end)
+-- A client-local customer lets each player see their own order without crowding
+-- other players' counters. The server remains responsible for orders and coins.
+local npc, lastCustomerId
+local npcFolder=Instance.new("Folder"); npcFolder.Name="MyPotionCustomers"; npcFolder.Parent=workspace
+local function makePart(model,name,size,offset,color)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Color=color; p.Material=Enum.Material.SmoothPlastic
+ p.Anchored=true; p.CanCollide=false; p.CFrame=offset; p.Parent=model; return p
+end
+local function makeCustomer(name,order)
+ local model=Instance.new("Model"); model.Name=name
+ local skin=Color3.fromRGB(235,190,155)
+ local colors={Color3.fromRGB(125,87,145),Color3.fromRGB(87,137,112),Color3.fromRGB(160,100,82),Color3.fromRGB(88,116,161)}
+ local shirt=colors[math.random(1,#colors)]
+ local torso=makePart(model,"Torso",Vector3.new(2,2,1),CFrame.new(0,3,0),shirt); model.PrimaryPart=torso
+ local head=makePart(model,"Head",Vector3.new(1.8,1.2,1),CFrame.new(0,4.65,0),skin)
+ local round=Instance.new("SpecialMesh"); round.MeshType=Enum.MeshType.Head; round.Parent=head
+ local face=Instance.new("Decal"); face.Face=Enum.NormalId.Front; face.Texture="rbxasset://textures/face.png"; face.Parent=head
+ makePart(model,"LeftArm",Vector3.new(.7,2,.8),CFrame.new(-1.4,3,0),skin)
+ makePart(model,"RightArm",Vector3.new(.7,2,.8),CFrame.new(1.4,3,0),skin)
+ makePart(model,"LeftLeg",Vector3.new(.8,2,.9),CFrame.new(-.5,1,0),Color3.fromRGB(62,56,66))
+ makePart(model,"RightLeg",Vector3.new(.8,2,.9),CFrame.new(.5,1,0),Color3.fromRGB(62,56,66))
+ local sign=Instance.new("BillboardGui"); sign.Size=UDim2.fromOffset(230,64); sign.StudsOffset=Vector3.new(0,2,0); sign.AlwaysOnTop=true; sign.Adornee=head; sign.Parent=head
+ local text=Instance.new("TextLabel"); text.Size=UDim2.fromScale(1,1); text.BackgroundColor3=Color3.fromRGB(33,45,38); text.BackgroundTransparency=.15; text.TextColor3=Color3.fromRGB(255,244,219); text.Text=name.."\nWould like: "..order; text.TextWrapped=true; text.Font=Enum.Font.GothamBold; text.TextSize=14; text.Parent=sign; corner(text,8)
+ model.Parent=npcFolder
+ return model
+end
+local function moveCustomer(model,startPos,endPos,duration,onDone)
+ if not model or not model.Parent then return end
+ local value=Instance.new("CFrameValue"); value.Value=startPos; model:PivotTo(startPos)
+ local conn=value:GetPropertyChangedSignal("Value"):Connect(function() if model.Parent then model:PivotTo(value.Value) end end)
+ local tween=TweenService:Create(value,TweenInfo.new(duration,Enum.EasingStyle.Linear),{Value=endPos})
+ tween.Completed:Connect(function() conn:Disconnect(); value:Destroy(); if onDone then onDone() end end); tween:Play()
+end
+local function showCustomer(state)
+ local old=npc
+ if old then
+  local start=old:GetPivot(); moveCustomer(old,start,CFrame.new(start.Position+Vector3.new(0,0,15)),2,function() old:Destroy() end)
+ end
+ local current=makeCustomer(state.customer,state.order); npc=current
+ -- Pivot is the torso at height 3. Customers enter from the open front.
+ moveCustomer(current,CFrame.new(0,3,22),CFrame.new(0,3,7),2.5)
+end
 remote.OnClientEvent:Connect(function(kind,s)
  if kind~="state" then return end
+ if s.customerId~=lastCustomerId then lastCustomerId=s.customerId; showCustomer(s) end
  score.Text="🪙 "..s.coins.."   •   Served "..s.served
  customer.Text="☻  "..s.customer.." is at the counter!"
  order.Text='“Could I have a '..s.order..', please?”'

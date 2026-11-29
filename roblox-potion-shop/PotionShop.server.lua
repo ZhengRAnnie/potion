@@ -81,6 +81,20 @@ local spots={
  {name="Crystal",x=58,z=44},{name="Crystal",x=69,z=47},{name="Crystal",x=65,z=55},
 }
 local snapshot
+local toolColors={Moonflower=Color3.fromRGB(245,235,192), Berry=Color3.fromRGB(146,65,142), Mint=Color3.fromRGB(71,188,120), Mushroom=Color3.fromRGB(188,80,90), Crystal=Color3.fromRGB(116,218,232)}
+local function giveIngredient(player,name)
+ local backpack=player:FindFirstChildOfClass("Backpack")
+ if not backpack then return end
+ local tool=Instance.new("Tool"); tool.Name=name; tool.ToolTip="Equip and hold E at the cauldron"; tool.CanBeDropped=false; tool:SetAttribute("PotionIngredient",name)
+ local handle=Instance.new("Part"); handle.Name="Handle"; handle.Size=Vector3.new(1,1,1); handle.Shape=Enum.PartType.Ball; handle.Color=toolColors[name]; handle.Material=Enum.Material.SmoothPlastic; handle.CanCollide=false; handle.Parent=tool
+ tool.Parent=backpack
+end
+local function restoreSelected(player,s)
+ if not s.brewed then
+  for _,name in ipairs(s.selected or {}) do s.inventory[name]+=1; giveIngredient(player,name) end
+ end
+ s.selected={}
+end
 for index,spot in ipairs(spots) do
  local model=Instance.new("Model"); model.Name=spot.name; model.Parent=world
  local pos=Vector3.new(spot.x,0,spot.z)
@@ -114,7 +128,7 @@ for index,spot in ipairs(spots) do
   local now=os.clock(); local last=s.gatheredAt[index] or -math.huge
   if now-last<GATHER_COOLDOWN then snapshot(player,spot.name.." is regrowing. Try another nearby."); return end
   if s.inventory[spot.name]>=99 then snapshot(player,"Your "..spot.name.." inventory is full."); return end
-  s.gatheredAt[index]=now; s.inventory[spot.name]+=1
+  s.gatheredAt[index]=now; s.inventory[spot.name]+=1; giveIngredient(player,spot.name)
   snapshot(player,"Collected "..spot.name.." in your inventory! Return to the cauldron to brew.")
  end
  -- Each visible part can be clicked or tapped, including petals and berries.
@@ -150,7 +164,8 @@ snapshot = function(player, message)
  local r=recipes[s.recipe]
  Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes, inventory=s.inventory, timeLeft=math.max(0,s.deadline-os.clock()), upgrade=s.upgrade, upgradeCost=(s.upgrade+1)*50})
 end
-local function newCustomer(s)
+local function newCustomer(s,player)
+ if player then restoreSelected(player,s) end
  s.customerId=(s.customerId or 0)+1
  s.customer=names[rng:NextInteger(1,#names)]
  s.recipe=rng:NextInteger(1,#recipes)
@@ -158,18 +173,24 @@ local function newCustomer(s)
 end
 -- Brewing is triggered only by the table prompt, never by a client remote.
 local brewingPrompt=Instance.new("ProximityPrompt")
-brewingPrompt.Name="BrewPotion"; brewingPrompt.ActionText="Brew potion"; brewingPrompt.ObjectText="Brewing table"
+brewingPrompt.Name="BrewPotion"; brewingPrompt.ActionText="Add held ingredient / brew"; brewingPrompt.ObjectText="Cauldron"
 brewingPrompt.KeyboardKeyCode=Enum.KeyCode.E; brewingPrompt.HoldDuration=1.5; brewingPrompt.MaxActivationDistance=8; brewingPrompt.RequiresLineOfSight=false; brewingPrompt.Parent=cauldron
 brewingPrompt.Triggered:Connect(function(player)
  local s=sessions[player]; if not s then return end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if not root or (root.Position-cauldron.Position).Magnitude>10 then return end
  if os.clock()>=s.deadline then
-  local name=s.customer; newCustomer(s); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
+  local name=s.customer; newCustomer(s,player); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
  end
  if s.brewed then snapshot(player,"Your potion is ready. Serve it to your customer!"); return end
- if #s.selected~=2 then snapshot(player,"Open the shop panel and select two ingredients first."); return end
- for _,item in ipairs(s.selected) do s.inventory[item]-=1 end
+ local held=player.Character and player.Character:FindFirstChildOfClass("Tool")
+ local ingredient=held and held:GetAttribute("PotionIngredient")
+ if ingredient and s.inventory[ingredient] and s.inventory[ingredient]>0 then
+  if #s.selected>=2 then snapshot(player,"The cauldron is full. Unequip your ingredient and hold E to brew."); return end
+  s.inventory[ingredient]-=1; table.insert(s.selected,ingredient); held:Destroy()
+  snapshot(player,ingredient.." added to the cauldron. "..(#s.selected==2 and "Unequip your ingredient and hold E to brew." or "Hold another ingredient and add it.")); return
+ end
+ if #s.selected~=2 then snapshot(player,"Equip an ingredient from your backpack, then hold E at the cauldron."); return end
  local needed=recipes[s.recipe].ingredients
  local correct=(s.selected[1]==needed[1] and s.selected[2]==needed[2]) or (s.selected[1]==needed[2] and s.selected[2]==needed[1])
  if correct then s.brewed=true; snapshot(player,"Perfect! Your potion is ready to serve.")
@@ -177,7 +198,16 @@ brewingPrompt.Triggered:Connect(function(player)
 end)
 local function start(player)
  if sessions[player] then return end
- local s={coins=0,served=0,upgrade=0,inventory={Moonflower=0,Berry=0,Mint=0,Mushroom=0,Crystal=0},gatheredAt={}}; sessions[player]=s; newCustomer(s)
+ local s={coins=0,served=0,upgrade=0,inventory={Moonflower=0,Berry=0,Mint=0,Mushroom=0,Crystal=0},gatheredAt={}}; sessions[player]=s; newCustomer(s,player)
+ local function rebuildTools(character)
+  local backpack=player:WaitForChild("Backpack",10); if not backpack or sessions[player]~=s or player.Character~=character then return end
+  for _,container in ipairs({backpack,character}) do
+   for _,tool in ipairs(container:GetChildren()) do if tool:IsA("Tool") and tool:GetAttribute("PotionIngredient") then tool:Destroy() end end
+  end
+  for name,count in pairs(s.inventory) do for _=1,count do giveIngredient(player,name) end end
+ end
+ player.CharacterAdded:Connect(function(character) task.defer(rebuildTools,character) end)
+ if player.Character then task.defer(rebuildTools,player.Character) end
 end
 Players.PlayerAdded:Connect(start)
 Players.PlayerRemoving:Connect(function(player) sessions[player]=nil end)
@@ -187,7 +217,7 @@ task.spawn(function()
   task.wait(0.5)
   for player,s in pairs(sessions) do
    if os.clock()>=s.deadline then
-    local name=s.customer; newCustomer(s)
+    local name=s.customer; newCustomer(s,player)
     snapshot(player,name.." ran out of patience and left. A new customer has arrived!")
    end
   end
@@ -196,7 +226,7 @@ end)
 Remote.OnServerEvent:Connect(function(player, action, value)
  local s=sessions[player]; if not s then return end
  if os.clock()>=s.deadline then
-  local name=s.customer; newCustomer(s); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
+  local name=s.customer; newCustomer(s,player); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
  end
  if action=="ready" then snapshot(player)
  elseif action=="upgrade" then
@@ -205,22 +235,18 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   elseif s.coins<cost then snapshot(player,"You need "..cost.." coins to upgrade the lounge.")
   else s.coins-=cost; s.upgrade+=1; s.deadline+=20; snapshot(player,"Lounge upgraded! Customers will wait 20 seconds longer.") end
  elseif action=="add" and not s.brewed then
-  local valid={Moonflower=true,Berry=true,Mint=true,Mushroom=true,Crystal=true}
-  if type(value)=="string" and valid[value] and #s.selected<2 then
-   local used=0; for _,item in ipairs(s.selected) do if item==value then used+=1 end end
-   if s.inventory[value]>used then table.insert(s.selected,value)
-   else snapshot(player,"You need to find more "..value.." first!"); return end
-  end
-  snapshot(player)
- elseif action=="clear" and not s.brewed then s.selected={}; snapshot(player,"Cauldron cleared. Try a new combination.")
+  snapshot(player,"Equip the ingredient from your backpack and hold E at the cauldron to add it.")
+ elseif action=="clear" and not s.brewed then
+  restoreSelected(player,s); snapshot(player,"Ingredients returned to your backpack.")
  elseif action=="serve" and s.brewed then
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
   if not root or (root.Position-Vector3.new(0,2,3)).Magnitude>22 then snapshot(player,"Return to the shop counter to serve your customer."); return end
   local reward=recipes[s.recipe].reward; local customer=s.customer
-  s.coins+=reward; s.served+=1; newCustomer(s)
+  s.coins+=reward; s.served+=1; newCustomer(s,player)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")
  end
 end)
+
 
 
 

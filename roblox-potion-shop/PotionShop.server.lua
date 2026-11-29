@@ -37,9 +37,10 @@ end
 local function snapshot(player, message)
  local s=sessions[player]; if not s then return end
  local r=recipes[s.recipe]
- Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes})
+ Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes})
 end
 local function newCustomer(s)
+ s.customerId=(s.customerId or 0)+1
  s.customer=names[rng:NextInteger(1,#names)]
  s.recipe=rng:NextInteger(1,#recipes)
  s.selected={}; s.brewed=false

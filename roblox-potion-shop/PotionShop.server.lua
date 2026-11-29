@@ -15,7 +15,7 @@ local recipes = {
 local names = {"Pip", "Hazel", "Clover", "Milo", "Fern", "Juniper", "Ash"}
 local sessions = {}
 local rng = Random.new()
-local WAIT_SECONDS = 150
+local WAIT_SECONDS = 240
 local GATHER_COOLDOWN = 8
 
 -- Build a complete map from parts so the experience needs no external assets.
@@ -112,6 +112,25 @@ for index,spot in ipairs(spots) do
  end)
 end
 
+-- Spread the valley landmarks and gathering nodes out while keeping the shop
+-- itself in place. Paths and the ground are enlarged so every area stays reachable.
+local MAP_SCALE=1.8
+for _,object in ipairs(world:GetChildren()) do
+ if object:IsA("Model") then
+  local pivot=object:GetPivot()
+  object:PivotTo(pivot+Vector3.new(pivot.Position.X*(MAP_SCALE-1),0,pivot.Position.Z*(MAP_SCALE-1)))
+ elseif object:IsA("BasePart") then
+  if object.Name=="Meadow" then
+   object.Size=Vector3.new(360,object.Size.Y,360)
+  elseif object.Name:find("Path") then
+   object.Size=Vector3.new(object.Size.X*MAP_SCALE,object.Size.Y,object.Size.Z*MAP_SCALE)
+   object.Position=Vector3.new(object.Position.X*MAP_SCALE,object.Position.Y,object.Position.Z*MAP_SCALE)
+  elseif math.max(math.abs(object.Position.X),math.abs(object.Position.Z))>20 then
+   object.Position=Vector3.new(object.Position.X*MAP_SCALE,object.Position.Y,object.Position.Z*MAP_SCALE)
+  end
+ end
+end
+
 snapshot = function(player, message)
  local s=sessions[player]; if not s then return end
  local r=recipes[s.recipe]
@@ -178,3 +197,4 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")
  end
 end)
+

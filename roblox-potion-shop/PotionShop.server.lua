@@ -103,14 +103,27 @@ for index,spot in ipairs(spots) do
  else
   for i=1,3 do local crystal=piece("CrystalShard",Vector3.new(.8,2+i*.5,.8),Vector3.new((i-2)*.9,1.4,0),Color3.fromRGB(116,218,232),nil,Enum.Material.Neon); crystal.Orientation=Vector3.new(0,25*i,(i-2)*15) end
  end
- local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Gather"; prompt.ObjectText=spot.name; prompt.HoldDuration=.5; prompt.MaxActivationDistance=9; prompt.Parent=node
- prompt.Triggered:Connect(function(player)
+ node.CanQuery=false
+ local tag=Instance.new("BillboardGui"); tag.Name="IngredientLabel"; tag.Adornee=node; tag.Size=UDim2.fromOffset(160,38); tag.StudsOffset=Vector3.new(0,2.8,0); tag.MaxDistance=35; tag.Parent=node
+ local tagText=Instance.new("TextLabel"); tagText.Size=UDim2.fromScale(1,1); tagText.BackgroundColor3=Color3.fromRGB(35,48,37); tagText.BackgroundTransparency=.2; tagText.TextColor3=Color3.fromRGB(255,243,212); tagText.Font=Enum.Font.GothamBold; tagText.TextSize=14; tagText.Text="Click "..spot.name; tagText.Parent=tag
+ local tagCorner=Instance.new("UICorner"); tagCorner.CornerRadius=UDim.new(0,7); tagCorner.Parent=tagText
+ local function gather(player)
   local s=sessions[player]; if not s then return end
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-node.Position).Magnitude>12 then return end
   local now=os.clock(); local last=s.gatheredAt[index] or -math.huge
   if now-last<GATHER_COOLDOWN then snapshot(player,spot.name.." is regrowing. Try another nearby."); return end
-  s.gatheredAt[index]=now; s.inventory[spot.name]=math.min(99,s.inventory[spot.name]+1)
-  snapshot(player,"Gathered "..spot.name.."! Return to your shop to brew.")
- end)
+  if s.inventory[spot.name]>=99 then snapshot(player,"Your "..spot.name.." inventory is full."); return end
+  s.gatheredAt[index]=now; s.inventory[spot.name]+=1
+  snapshot(player,"Collected "..spot.name.." in your inventory! Return to the cauldron to brew.")
+ end
+ -- Each visible part can be clicked or tapped, including petals and berries.
+ for _,piecePart in ipairs(model:GetChildren()) do
+  if piecePart:IsA("BasePart") and piecePart~=node then
+   local click=Instance.new("ClickDetector"); click.MaxActivationDistance=10; click.Parent=piecePart
+   click.MouseClick:Connect(gather)
+  end
+ end
 end
 
 -- Spread the valley landmarks and gathering nodes out while keeping the shop
@@ -208,5 +221,6 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")
  end
 end)
+
 
 

@@ -15,63 +15,117 @@ local recipes = {
 local names = {"Pip", "Hazel", "Clover", "Milo", "Fern", "Juniper", "Ash"}
 local sessions = {}
 local rng = Random.new()
-local WAIT_SECONDS = 90
+local WAIT_SECONDS = 150
 local GATHER_COOLDOWN = 8
 
-local function part(name, size, position, color, material)
- local p = Instance.new("Part")
- p.Name=name; p.Size=size; p.Position=position; p.Color=color; p.Material=material or Enum.Material.Wood
- p.Anchored=true; p.TopSurface=Enum.SurfaceType.Smooth; p.Parent=workspace
- return p
+-- Build a complete map from parts so the experience needs no external assets.
+local world=Instance.new("Folder"); world.Name="MoonlitValley"; world.Parent=workspace
+local function part(name,size,position,color,material,parent)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Position=position; p.Color=color
+ p.Material=material or Enum.Material.Wood; p.Anchored=true; p.TopSurface=Enum.SurfaceType.Smooth
+ p.Parent=parent or world; return p
 end
--- Only create the starter set once. You can replace these parts with your own shop.
-if not workspace:FindFirstChild("PotionShopFloor") then
- part("PotionShopFloor", Vector3.new(60,1,60), Vector3.new(0,-0.5,0), Color3.fromRGB(91,111,78), Enum.Material.Grass)
- part("ShopFloor", Vector3.new(32,1,26), Vector3.new(0,0,0), Color3.fromRGB(103,74,58))
- part("BackWall", Vector3.new(32,16,1), Vector3.new(0,8,-13), Color3.fromRGB(92,73,75))
- part("LeftWall", Vector3.new(1,16,26), Vector3.new(-16,8,0), Color3.fromRGB(92,73,75))
- part("RightWall", Vector3.new(1,16,26), Vector3.new(16,8,0), Color3.fromRGB(92,73,75))
- part("Counter", Vector3.new(22,4,3), Vector3.new(0,2,3), Color3.fromRGB(101,65,45))
- part("CounterTop", Vector3.new(23,0.5,4), Vector3.new(0,4.25,3), Color3.fromRGB(169,120,78))
- local spawn = Instance.new("SpawnLocation"); spawn.Name="ShopSpawn"; spawn.Size=Vector3.new(6,1,6); spawn.Position=Vector3.new(0,1,-5); spawn.Anchored=true; spawn.Neutral=true; spawn.Transparency=0.5; spawn.Parent=workspace
+local function ball(name,size,pos,color,material,parent)
+ local p=part(name,size,pos,color,material,parent); p.Shape=Enum.PartType.Ball; return p
 end
-
--- Gather spots are shared in the world, but each player has their own cooldown.
-local spots = {
- {name="Moonflower", position=Vector3.new(-22,1, -8), color=Color3.fromRGB(245,225,153)},
- {name="Berry", position=Vector3.new(22,1,-9), color=Color3.fromRGB(145,70,160)},
- {name="Mint", position=Vector3.new(-22,1,8), color=Color3.fromRGB(75,180,107)},
- {name="Mushroom", position=Vector3.new(22,1,8), color=Color3.fromRGB(220,100,95)},
- {name="Crystal", position=Vector3.new(0,1,25), color=Color3.fromRGB(100,210,230)},
+local green=Color3.fromRGB(86,122,79)
+part("Meadow",Vector3.new(200,2,200),Vector3.new(0,-1,0),green,Enum.Material.Grass)
+-- Paths guide players from the shop to each gathering area.
+local pathColor=Color3.fromRGB(149,133,101)
+part("NorthPath",Vector3.new(9,.15,80),Vector3.new(0,.08,-51),pathColor,Enum.Material.Ground)
+part("SouthPath",Vector3.new(9,.15,74),Vector3.new(0,.08,51),pathColor,Enum.Material.Ground)
+part("WestPath",Vector3.new(76,.15,9),Vector3.new(-49,.08,0),pathColor,Enum.Material.Ground)
+part("EastPath",Vector3.new(76,.15,9),Vector3.new(49,.08,0),pathColor,Enum.Material.Ground)
+part("ShopFloor",Vector3.new(32,1,26),Vector3.new(0,.5,0),Color3.fromRGB(118,82,62))
+part("BackWall",Vector3.new(32,15,1),Vector3.new(0,8,-13),Color3.fromRGB(104,78,74))
+part("LeftWall",Vector3.new(1,15,26),Vector3.new(-16,8,0),Color3.fromRGB(104,78,74))
+part("RightWall",Vector3.new(1,15,26),Vector3.new(16,8,0),Color3.fromRGB(104,78,74))
+part("Roof",Vector3.new(34,1,28),Vector3.new(0,16,0),Color3.fromRGB(69,66,73),Enum.Material.Slate)
+part("Counter",Vector3.new(22,4,3),Vector3.new(0,2.5,3),Color3.fromRGB(101,65,45))
+part("CounterTop",Vector3.new(23,.5,4),Vector3.new(0,4.75,3),Color3.fromRGB(179,128,84))
+for _,x in ipairs({-12,12}) do
+ part("Shelf",Vector3.new(6,.4,1),Vector3.new(x,7,-12),Color3.fromRGB(161,115,75))
+ for i=-1,1 do
+  local bottle=part("DisplayBottle",Vector3.new(.7,1.4,.7),Vector3.new(x+i*1.4,7.9,-12),Color3.fromRGB(119+i*30,180,155),Enum.Material.Glass)
+  bottle.Transparency=.25; bottle.CanCollide=false
+ end
+end
+local cauldron=ball("Cauldron",Vector3.new(4,3,4),Vector3.new(-9,2,-5),Color3.fromRGB(40,50,43),Enum.Material.Metal)
+local brew=part("BubblingBrew",Vector3.new(3.1,.15,3.1),Vector3.new(-9,3.3,-5),Color3.fromRGB(129,208,154),Enum.Material.Neon); brew.CanCollide=false
+local spawn=Instance.new("SpawnLocation"); spawn.Name="ShopSpawn"; spawn.Size=Vector3.new(5,1,5); spawn.Position=Vector3.new(0,1.1,-6); spawn.Anchored=true; spawn.Neutral=true; spawn.Transparency=1; spawn.Parent=world
+local function sign(text,pos)
+ local post=part("Signpost",Vector3.new(.5,5,.5),pos+Vector3.new(0,2.5,0),Color3.fromRGB(100,72,48))
+ local board=part("Sign",Vector3.new(7,2,.5),pos+Vector3.new(0,4.5,0),Color3.fromRGB(104,70,47))
+ local gui=Instance.new("BillboardGui"); gui.Size=UDim2.fromOffset(180,45); gui.AlwaysOnTop=true; gui.Adornee=board; gui.Parent=board
+ local t=Instance.new("TextLabel"); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text=text; t.Font=Enum.Font.GothamBold; t.TextSize=15; t.TextColor3=Color3.fromRGB(255,241,202); t.TextStrokeTransparency=.25; t.Parent=gui
+end
+sign("MOONFLOWER MEADOW",Vector3.new(-24,0,-5)); sign("BERRY GROVE",Vector3.new(24,0,-5)); sign("MINT BROOK",Vector3.new(-5,0,-23)); sign("MUSHROOM WOODS",Vector3.new(7,0,25)); sign("CRYSTAL HOLLOW",Vector3.new(24,0,12))
+local function tree(x,z,scale)
+ scale=scale or 1
+ part("TreeTrunk",Vector3.new(2,8*scale,2),Vector3.new(x,4*scale,z),Color3.fromRGB(104,72,51))
+ for _,o in ipairs({{-2,0,0},{2,0,0},{0,2,0}}) do ball("Leaves",Vector3.new(7,6,7)*scale,Vector3.new(x+o[1]*scale,8*scale+o[2]*scale,z),Color3.fromRGB(58,100+math.random(0,35),68),Enum.Material.Grass) end
+end
+for _,v in ipairs({{-84,-80},{-70,-72},{-80,72},{-72,55},{72,-75},{85,-60},{76,65},{62,78},{-35,65},{32,70},{-60,45},{60,42},{-72,20},{76,15},{-28,-77},{30,-76}}) do tree(v[1],v[2],1) end
+-- Brook and stepping stones.
+part("Brook",Vector3.new(30,.18,15),Vector3.new(0,.12,-62),Color3.fromRGB(88,160,174),Enum.Material.Glass).Transparency=.25
+for x=-12,12,6 do ball("SteppingStone",Vector3.new(4,.6,3),Vector3.new(x,.4,-62),Color3.fromRGB(140,151,142),Enum.Material.Slate) end
+-- Crystal hollow has a rocky ring; the meadow has a little pond.
+for i=1,8 do local a=i*math.pi/4; ball("HollowRock",Vector3.new(7,4,6),Vector3.new(65+math.cos(a)*15,2,48+math.sin(a)*15),Color3.fromRGB(104,103,122),Enum.Material.Slate) end
+ball("Pond",Vector3.new(20,.3,14),Vector3.new(-60,.1,-40),Color3.fromRGB(95,166,174),Enum.Material.Glass).Transparency=.3
+local spots={
+ {name="Moonflower",x=-55,z=-35},{name="Moonflower",x=-69,z=-28},{name="Moonflower",x=-52,z=-52},
+ {name="Berry",x=58,z=-38},{name="Berry",x=72,z=-30},{name="Berry",x=54,z=-53},
+ {name="Mint",x=-10,z=-55},{name="Mint",x=11,z=-55},{name="Mint",x=0,z=-73},
+ {name="Mushroom",x=-22,z=58},{name="Mushroom",x=1,z=65},{name="Mushroom",x=18,z=55},
+ {name="Crystal",x=58,z=44},{name="Crystal",x=69,z=47},{name="Crystal",x=65,z=55},
 }
-local gatherFolder=Instance.new("Folder"); gatherFolder.Name="PotionGatherSpots"; gatherFolder.Parent=workspace
 local snapshot
-for _,spot in ipairs(spots) do
- local node=Instance.new("Part"); node.Name=spot.name; node.Shape=Enum.PartType.Ball; node.Size=Vector3.new(2,2,2); node.Position=spot.position; node.Anchored=true; node.Color=spot.color; node.Material=Enum.Material.Neon; node.Parent=gatherFolder
- local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Gather"; prompt.ObjectText=spot.name; prompt.HoldDuration=0.5; prompt.MaxActivationDistance=10; prompt.Parent=node
+for index,spot in ipairs(spots) do
+ local model=Instance.new("Model"); model.Name=spot.name; model.Parent=world
+ local pos=Vector3.new(spot.x,0,spot.z)
+ local node=part("GatherTarget",Vector3.new(3,3,3),pos+Vector3.new(0,1.5,0),Color3.new(1,1,1),Enum.Material.SmoothPlastic,model); node.Transparency=1; node.CanCollide=false
+ local function piece(name,size,offset,color,shape,material)
+  local p=part(name,size,pos+offset,color,material,model); p.CanCollide=false; if shape then p.Shape=shape end; return p
+ end
+ if spot.name=="Moonflower" then
+  piece("Stem",Vector3.new(.3,2,.3),Vector3.new(0,1,0),Color3.fromRGB(67,146,80))
+  for i=1,6 do local a=i*math.pi/3; piece("Petal",Vector3.new(1.1,.5,1.1),Vector3.new(math.cos(a)*.7,2.2,math.sin(a)*.7),Color3.fromRGB(245,235,192),Enum.PartType.Ball,Enum.Material.Neon) end
+  piece("FlowerCenter",Vector3.new(.7,.5,.7),Vector3.new(0,2.25,0),Color3.fromRGB(242,193,81),Enum.PartType.Ball)
+ elseif spot.name=="Berry" then
+  for i=1,5 do local a=i*math.pi*2/5; piece("Leaves",Vector3.new(2,2,2),Vector3.new(math.cos(a),1,math.sin(a)),Color3.fromRGB(67,120,65),Enum.PartType.Ball,Enum.Material.Grass); piece("Berry",Vector3.new(.6,.6,.6),Vector3.new(math.cos(a)*1.35,1.5,math.sin(a)*1.35),Color3.fromRGB(146,65,142),Enum.PartType.Ball) end
+ elseif spot.name=="Mint" then
+  for i=1,5 do local a=i*math.pi*2/5; piece("MintLeaf",Vector3.new(.7,1.5,.7),Vector3.new(math.cos(a)*.6,1,math.sin(a)*.6),Color3.fromRGB(71,188,120),Enum.PartType.Ball,Enum.Material.Grass) end
+ elseif spot.name=="Mushroom" then
+  piece("Stalk",Vector3.new(.8,1.5,.8),Vector3.new(0,.75,0),Color3.fromRGB(237,221,192))
+  piece("Cap",Vector3.new(3,1.3,3),Vector3.new(0,1.7,0),Color3.fromRGB(188,80,90),Enum.PartType.Ball)
+  for i=1,4 do local a=i*math.pi/2; piece("Spot",Vector3.new(.45,.2,.45),Vector3.new(math.cos(a)*.7,2.25,math.sin(a)*.7),Color3.fromRGB(255,237,213),Enum.PartType.Ball) end
+ else
+  for i=1,3 do local crystal=piece("CrystalShard",Vector3.new(.8,2+i*.5,.8),Vector3.new((i-2)*.9,1.4,0),Color3.fromRGB(116,218,232),nil,Enum.Material.Neon); crystal.Orientation=Vector3.new(0,25*i,(i-2)*15) end
+ end
+ local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Gather"; prompt.ObjectText=spot.name; prompt.HoldDuration=.5; prompt.MaxActivationDistance=9; prompt.Parent=node
  prompt.Triggered:Connect(function(player)
   local s=sessions[player]; if not s then return end
-  local now=os.clock(); local last=s.gatheredAt[spot.name] or -math.huge
-  if now-last<GATHER_COOLDOWN then snapshot(player,spot.name.." needs a moment to grow back."); return end
-  s.gatheredAt[spot.name]=now; s.inventory[spot.name]+=1
-  snapshot(player,"Gathered 1 "..spot.name.."! Open the shop to add it to the cauldron.")
+  local now=os.clock(); local last=s.gatheredAt[index] or -math.huge
+  if now-last<GATHER_COOLDOWN then snapshot(player,spot.name.." is regrowing. Try another nearby."); return end
+  s.gatheredAt[index]=now; s.inventory[spot.name]=math.min(99,s.inventory[spot.name]+1)
+  snapshot(player,"Gathered "..spot.name.."! Return to your shop to brew.")
  end)
 end
 
 snapshot = function(player, message)
  local s=sessions[player]; if not s then return end
  local r=recipes[s.recipe]
- Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes, inventory=s.inventory, timeLeft=math.max(0,s.deadline-os.clock())})
+ Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes, inventory=s.inventory, timeLeft=math.max(0,s.deadline-os.clock()), upgrade=s.upgrade, upgradeCost=(s.upgrade+1)*50})
 end
 local function newCustomer(s)
  s.customerId=(s.customerId or 0)+1
  s.customer=names[rng:NextInteger(1,#names)]
  s.recipe=rng:NextInteger(1,#recipes)
- s.selected={}; s.brewed=false; s.deadline=os.clock()+WAIT_SECONDS
+ s.selected={}; s.brewed=false; s.deadline=os.clock()+WAIT_SECONDS+s.upgrade*20
 end
 local function start(player)
  if sessions[player] then return end
- local s={coins=0,served=0,inventory={Moonflower=0,Berry=0,Mint=0,Mushroom=0,Crystal=0},gatheredAt={}}; sessions[player]=s; newCustomer(s)
+ local s={coins=0,served=0,upgrade=0,inventory={Moonflower=0,Berry=0,Mint=0,Mushroom=0,Crystal=0},gatheredAt={}}; sessions[player]=s; newCustomer(s)
 end
 Players.PlayerAdded:Connect(start)
 Players.PlayerRemoving:Connect(function(player) sessions[player]=nil end)
@@ -93,6 +147,11 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   local name=s.customer; newCustomer(s); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
  end
  if action=="ready" then snapshot(player)
+ elseif action=="upgrade" then
+  local cost=(s.upgrade+1)*50
+  if s.upgrade>=3 then snapshot(player,"Your customer lounge is fully upgraded!")
+  elseif s.coins<cost then snapshot(player,"You need "..cost.." coins to upgrade the lounge.")
+  else s.coins-=cost; s.upgrade+=1; s.deadline+=20; snapshot(player,"Lounge upgraded! Customers will wait 20 seconds longer.") end
  elseif action=="add" and not s.brewed then
   local valid={Moonflower=true,Berry=true,Mint=true,Mushroom=true,Crystal=true}
   if type(value)=="string" and valid[value] and #s.selected<2 then
@@ -103,6 +162,8 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   snapshot(player)
  elseif action=="clear" and not s.brewed then s.selected={}; snapshot(player,"Cauldron cleared. Try a new combination.")
  elseif action=="brew" and not s.brewed then
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-Vector3.new(0,2,0)).Magnitude>22 then snapshot(player,"Return to your shop before brewing."); return end
   if #s.selected~=2 then snapshot(player,"Add two ingredients first!"); return end
   for _,item in ipairs(s.selected) do s.inventory[item]-=1 end
   local needed=recipes[s.recipe].ingredients
@@ -110,6 +171,8 @@ Remote.OnServerEvent:Connect(function(player, action, value)
   if correct then s.brewed=true; snapshot(player,"Perfect! Your potion is ready to serve.")
   else s.selected={}; snapshot(player,"That combination fizzled! Check the recipe and try again.") end
  elseif action=="serve" and s.brewed then
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-Vector3.new(0,2,3)).Magnitude>22 then snapshot(player,"Return to the shop counter to serve your customer."); return end
   local reward=recipes[s.recipe].reward; local customer=s.customer
   s.coins+=reward; s.served+=1; newCustomer(s)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")

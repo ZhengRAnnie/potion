@@ -12,7 +12,7 @@ end
 local function button(parent,text,pos,dim,color)
  local b=Instance.new("TextButton"); b.Text=text; b.Size=dim; b.Position=pos; b.BackgroundColor3=color or Color3.fromRGB(75,105,79); b.TextColor3=Color3.fromRGB(255,248,231); b.Font=Enum.Font.GothamBold; b.TextSize=15; b.TextWrapped=true; b.Parent=parent; corner(b,8); return b
 end
-local frame=Instance.new("Frame"); frame.Name="ShopPanel"; frame.Size=UDim2.new(0.92,0,0.86,0); frame.Position=UDim2.new(0.04,0,0.07,0); frame.BackgroundColor3=Color3.fromRGB(32,43,38); frame.BackgroundTransparency=0.04; frame.Parent=gui; corner(frame,16)
+local frame=Instance.new("Frame"); frame.Name="ShopPanel"; frame.Size=UDim2.new(0.92,0,0.86,0); frame.AnchorPoint=Vector2.new(0.5,0.5); frame.Position=UDim2.new(0.5,0,0.5,0); frame.BackgroundColor3=Color3.fromRGB(32,43,38); frame.BackgroundTransparency=0.04; frame.Parent=gui; corner(frame,16)
 local toggle=Instance.new("TextButton"); toggle.Name="ToggleShop"; toggle.Size=UDim2.new(0,135,0,40); toggle.Position=UDim2.new(1,-150,0,15); toggle.Text="Hide shop"; toggle.BackgroundColor3=Color3.fromRGB(75,105,79); toggle.TextColor3=Color3.new(1,1,1); toggle.Font=Enum.Font.GothamBold; toggle.TextSize=14; toggle.Parent=gui; corner(toggle,8)
 toggle.Activated:Connect(function() frame.Visible=not frame.Visible; toggle.Text=frame.Visible and "Hide shop" or "Open shop" end)
 local constraint=Instance.new("UISizeConstraint"); constraint.MaxSize=Vector2.new(760,650); constraint.Parent=frame

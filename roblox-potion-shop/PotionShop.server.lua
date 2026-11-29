@@ -3,7 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remote = Instance.new("RemoteEvent")
 Remote.Name = "PotionShopEvent"
-Remote.Parent = ReplicatedStorage
+-- Publish the remote only after the world, player sessions, and handlers are ready.
 
 local recipes = {
  {name="Healing Potion", ingredients={"Moonflower", "Berry"}, reward=15, color=Color3.fromRGB(240,100,130)},
@@ -247,6 +247,5 @@ Remote.OnServerEvent:Connect(function(player, action, value)
  end
 end)
 
-
-
-
+-- The client waits for this event before requesting its first state.
+Remote.Parent = ReplicatedStorage

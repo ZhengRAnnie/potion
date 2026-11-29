@@ -16,9 +16,9 @@ local frame=Instance.new("Frame"); frame.Name="ShopPanel"; frame.Size=UDim2.new(
 local toggle=Instance.new("TextButton"); toggle.Name="ToggleShop"; toggle.Size=UDim2.new(0,135,0,40); toggle.Position=UDim2.new(1,-150,0,15); toggle.Text="Hide shop"; toggle.BackgroundColor3=Color3.fromRGB(75,105,79); toggle.TextColor3=Color3.new(1,1,1); toggle.Font=Enum.Font.GothamBold; toggle.TextSize=14; toggle.Parent=gui; corner(toggle,8)
 toggle.Activated:Connect(function() frame.Visible=not frame.Visible; toggle.Text=frame.Visible and "Hide shop" or "Open shop" end)
 local constraint=Instance.new("UISizeConstraint"); constraint.MaxSize=Vector2.new(760,650); constraint.Parent=frame
-local title=label(frame,"✦  MOONLIT POTION SHOP",20,UDim2.new(.04,0,.025,0),UDim2.new(.7,0,.07,0)); title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=Enum.Font.GothamBold
-local score=label(frame,"",14,UDim2.new(.62,0,.03,0),UDim2.new(.34,0,.06,0)); score.TextXAlignment=Enum.TextXAlignment.Right
-local customer=label(frame,"",22,UDim2.new(.05,0,.11,0),UDim2.new(.9,0,.08,0)); customer.Font=Enum.Font.GothamBold
+local title=label(frame,"✦  MOONLIT POTION SHOP",20,UDim2.new(.04,0,.025,0),UDim2.new(.53,0,.07,0)); title.TextScaled=true; title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=Enum.Font.GothamBold
+local score=label(frame,"",14,UDim2.new(.60,0,.03,0),UDim2.new(.36,0,.06,0)); score.TextScaled=true; score.TextXAlignment=Enum.TextXAlignment.Right
+local customer=label(frame,"",22,UDim2.new(.05,0,.11,0),UDim2.new(.9,0,.08,0)); customer.Font=Enum.Font.GothamBold; customer.TextScaled=true
 local order=label(frame,"",16,UDim2.new(.06,0,.2,0),UDim2.new(.88,0,.08,0))
 local hint=label(frame,"",14,UDim2.new(.06,0,.29,0),UDim2.new(.88,0,.08,0),Color3.fromRGB(211,195,152))
 local shelf=label(frame,"YOUR INGREDIENTS • FIND MORE OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold
@@ -26,6 +26,8 @@ local ingredients={{"Moonflower","🌼"},{"Berry","🫐"},{"Mint","🌿"},{"Mush
 local ingredientButtons={}
 for i,item in ipairs(ingredients) do
  local b=button(frame,item[2].."\n"..item[1],UDim2.new(.04+(i-1)*.185,0,.44,0),UDim2.new(.17,0,.12,0))
+ b.TextScaled=true
+ local textLimit=Instance.new("UITextSizeConstraint"); textLimit.MaxTextSize=15; textLimit.Parent=b
  ingredientButtons[item[1]]=b
  b.Activated:Connect(function() remote:FireServer("add",item[1]) end)
 end
@@ -39,13 +41,19 @@ brew.Activated:Connect(function() remote:FireServer("brew") end)
 serve.Activated:Connect(function() remote:FireServer("serve") end)
 -- A client-local customer lets each player see their own order without crowding
 -- other players' counters. The server remains responsible for orders and coins.
-local timer=label(gui,"",16,UDim2.new(.5,-100,0,10),UDim2.fromOffset(200,35),Color3.fromRGB(255,225,165)); timer.BackgroundColor3=Color3.fromRGB(32,43,38); timer.BackgroundTransparency=.1; corner(timer,8)
+local timer=label(gui,"",16,UDim2.new(0,15,0,15),UDim2.fromOffset(180,40),Color3.fromRGB(255,225,165)); timer.BackgroundColor3=Color3.fromRGB(32,43,38); timer.BackgroundTransparency=.1; corner(timer,8)
+local panelTimer=label(frame,"",14,UDim2.new(.05,0,.185,0),UDim2.new(.9,0,.035,0),Color3.fromRGB(255,225,165))
+order.Position=UDim2.new(.06,0,.225,0); order.Size=UDim2.new(.88,0,.06,0)
+local function updateTimerVisibility() timer.Visible=not frame.Visible end
+frame:GetPropertyChangedSignal("Visible"):Connect(updateTimerVisibility); updateTimerVisibility()
 local timerEnd=0
 task.spawn(function()
  while gui.Parent do
   local remaining=math.max(0,math.ceil(timerEnd-os.clock()))
   timer.Text="Customer waits: "..remaining.."s"
+  panelTimer.Text=timer.Text
   timer.TextColor3=remaining<=15 and Color3.fromRGB(255,135,120) or Color3.fromRGB(255,225,165)
+  panelTimer.TextColor3=timer.TextColor3
   task.wait(.2)
  end
 end)

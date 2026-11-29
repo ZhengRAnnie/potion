@@ -17,6 +17,8 @@ local sessions = {}
 local rng = Random.new()
 local WAIT_SECONDS = 240
 local GATHER_COOLDOWN = 8
+local BREW_SECONDS = 30
+local CUSTOMER_COUNT = 3
 
 -- Build a complete map from parts so the experience needs no external assets.
 local world=Instance.new("Folder"); world.Name="MoonlitValley"; world.Parent=workspace
@@ -50,7 +52,7 @@ for _,x in ipairs({-12,12}) do
   bottle.Transparency=.25; bottle.CanCollide=false
  end
 end
-part("BrewingTable",Vector3.new(6,1,6),Vector3.new(-9,0,-5),Color3.fromRGB(134,91,63))
+part("BrewingTable",Vector3.new(6,.7,6),Vector3.new(-9,.85,-5),Color3.fromRGB(134,91,63))
 local cauldron=ball("Cauldron",Vector3.new(4,3,4),Vector3.new(-9,2,-5),Color3.fromRGB(40,50,43),Enum.Material.Metal)
 local brew=part("BubblingBrew",Vector3.new(3.1,.15,3.1),Vector3.new(-9,3.3,-5),Color3.fromRGB(129,208,154),Enum.Material.Neon); brew.CanCollide=false
 local spawn=Instance.new("SpawnLocation"); spawn.Name="ShopSpawn"; spawn.Size=Vector3.new(5,1,5); spawn.Position=Vector3.new(0,1.1,-6); spawn.Anchored=true; spawn.Neutral=true; spawn.Transparency=1; spawn.Parent=world
@@ -89,6 +91,22 @@ local function giveIngredient(player,name)
  local handle=Instance.new("Part"); handle.Name="Handle"; handle.Size=Vector3.new(1,1,1); handle.Shape=Enum.PartType.Ball; handle.Color=toolColors[name]; handle.Material=Enum.Material.SmoothPlastic; handle.CanCollide=false; handle.Parent=tool
  tool.Parent=backpack
 end
+local function removePotion(player)
+ for _,container in pairs({player:FindFirstChildOfClass("Backpack"),player.Character}) do
+  if container then
+   for _,tool in ipairs(container:GetChildren()) do
+    if tool:IsA("Tool") and tool:GetAttribute("PotionOrder") then tool:Destroy() end
+   end
+  end
+ end
+end
+local function givePotion(player,recipe)
+ local backpack=player:FindFirstChildOfClass("Backpack")
+ if not backpack then return end
+ local tool=Instance.new("Tool"); tool.Name=recipe.name; tool.ToolTip="Serve this potion to your customer"; tool.CanBeDropped=false; tool:SetAttribute("PotionOrder",true)
+ local handle=Instance.new("Part"); handle.Name="Handle"; handle.Size=Vector3.new(1,1.4,1); handle.Color=recipe.color; handle.Material=Enum.Material.Glass; handle.Transparency=.2; handle.CanCollide=false; handle.Parent=tool
+ tool.Parent=backpack
+end
 local function restoreSelected(player,s)
  if not s.brewed then
   for _,name in ipairs(s.selected or {}) do s.inventory[name]+=1; giveIngredient(player,name) end
@@ -118,9 +136,6 @@ for index,spot in ipairs(spots) do
   for i=1,3 do local crystal=piece("CrystalShard",Vector3.new(.8,2+i*.5,.8),Vector3.new((i-2)*.9,1.4,0),Color3.fromRGB(116,218,232),nil,Enum.Material.Neon); crystal.Orientation=Vector3.new(0,25*i,(i-2)*15) end
  end
  node.CanQuery=false
- local tag=Instance.new("BillboardGui"); tag.Name="IngredientLabel"; tag.Adornee=node; tag.Size=UDim2.fromOffset(160,38); tag.StudsOffset=Vector3.new(0,2.8,0); tag.MaxDistance=35; tag.Parent=node
- local tagText=Instance.new("TextLabel"); tagText.Size=UDim2.fromScale(1,1); tagText.BackgroundColor3=Color3.fromRGB(35,48,37); tagText.BackgroundTransparency=.2; tagText.TextColor3=Color3.fromRGB(255,243,212); tagText.Font=Enum.Font.GothamBold; tagText.TextSize=14; tagText.Text="Click "..spot.name; tagText.Parent=tag
- local tagCorner=Instance.new("UICorner"); tagCorner.CornerRadius=UDim.new(0,7); tagCorner.Parent=tagText
  local function gather(player)
   local s=sessions[player]; if not s then return end
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -129,7 +144,7 @@ for index,spot in ipairs(spots) do
   if now-last<GATHER_COOLDOWN then snapshot(player,spot.name.." is regrowing. Try another nearby."); return end
   if s.inventory[spot.name]>=99 then snapshot(player,"Your "..spot.name.." inventory is full."); return end
   s.gatheredAt[index]=now; s.inventory[spot.name]+=1; giveIngredient(player,spot.name)
-  snapshot(player,"Collected "..spot.name.." in your inventory! Return to the cauldron to brew.")
+  Remote:FireClient(player,"gathered",{model=model,regrowTime=GATHER_COOLDOWN})
  end
  -- Each visible part can be clicked or tapped, including petals and berries.
  for _,piecePart in ipairs(model:GetChildren()) do
@@ -159,21 +174,65 @@ for _,object in ipairs(world:GetChildren()) do
  end
 end
 
+-- A separate building sells the lounge upgrade. It is built after the valley
+-- is scaled so its counter and interaction remain at their intended positions.
+local upgradeShop=Instance.new("Folder"); upgradeShop.Name="UpgradeShop"; upgradeShop.Parent=world
+local function shopPart(name,size,pos,color,material)
+ return part(name,size,pos,color,material or Enum.Material.Wood,upgradeShop)
+end
+local wallColor=Color3.fromRGB(92,103,92)
+shopPart("Floor",Vector3.new(22,1,18),Vector3.new(42,.5,12),Color3.fromRGB(130,95,70))
+shopPart("BackWall",Vector3.new(22,11,1),Vector3.new(42,6.5,3),wallColor)
+shopPart("LeftWall",Vector3.new(1,11,18),Vector3.new(31,6.5,12),wallColor)
+shopPart("RightWall",Vector3.new(1,11,18),Vector3.new(53,6.5,12),wallColor)
+shopPart("Roof",Vector3.new(24,1,20),Vector3.new(42,12.5,12),Color3.fromRGB(75,65,80),Enum.Material.Slate)
+shopPart("Counter",Vector3.new(14,3.5,2),Vector3.new(42,2.75,12),Color3.fromRGB(101,65,45))
+shopPart("CounterTop",Vector3.new(15,.4,3),Vector3.new(42,4.7,12),Color3.fromRGB(179,128,84))
+local shopSign=shopPart("UpgradeShopSign",Vector3.new(10,2,.4),Vector3.new(42,10,21),Color3.fromRGB(73,58,67))
+local signGui=Instance.new("SurfaceGui"); signGui.Face=Enum.NormalId.Back; signGui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; signGui.PixelsPerStud=40; signGui.Parent=shopSign
+local signText=Instance.new("TextLabel"); signText.Size=UDim2.fromScale(1,1); signText.BackgroundTransparency=1; signText.Text="SHOP UPGRADES"; signText.TextColor3=Color3.fromRGB(255,244,219); signText.Font=Enum.Font.GothamBold; signText.TextScaled=true; signText.Parent=signGui
+local keeper=Instance.new("Model"); keeper.Name="Shopkeeper"; keeper.Parent=upgradeShop
+local function keeperPart(name,size,pos,color)
+ local p=part(name,size,pos,color,Enum.Material.SmoothPlastic,keeper); p.CanCollide=false; return p
+end
+local skin=Color3.fromRGB(205,155,120)
+local keeperTorso=keeperPart("Torso",Vector3.new(2,2,1),Vector3.new(42,4,8),Color3.fromRGB(105,87,135))
+local keeperHead=keeperPart("Head",Vector3.new(1.8,1.2,1),Vector3.new(42,5.65,8),skin)
+local headMesh=Instance.new("SpecialMesh"); headMesh.MeshType=Enum.MeshType.Head; headMesh.Parent=keeperHead
+local face=Instance.new("Decal"); face.Face=Enum.NormalId.Back; face.Texture="rbxasset://textures/face.png"; face.Parent=keeperHead
+keeperPart("Hair",Vector3.new(1.85,.35,1.05),Vector3.new(42,6.28,8),Color3.fromRGB(72,48,42))
+keeperPart("LeftArm",Vector3.new(.7,2,.8),Vector3.new(40.6,4,8),skin)
+keeperPart("RightArm",Vector3.new(.7,2,.8),Vector3.new(43.4,4,8),skin)
+keeperPart("LeftLeg",Vector3.new(.8,2,.9),Vector3.new(41.5,2,8),Color3.fromRGB(62,56,66))
+keeperPart("RightLeg",Vector3.new(.8,2,.9),Vector3.new(42.5,2,8),Color3.fromRGB(62,56,66))
+local upgradePrompt=Instance.new("ProximityPrompt"); upgradePrompt.Name="BuyUpgrade"; upgradePrompt.ActionText="Upgrade lounge"; upgradePrompt.ObjectText="Shopkeeper"; upgradePrompt.KeyboardKeyCode=Enum.KeyCode.E; upgradePrompt.HoldDuration=1.5; upgradePrompt.MaxActivationDistance=9; upgradePrompt.RequiresLineOfSight=false; upgradePrompt.Parent=keeperTorso
+
 snapshot = function(player, message)
  local s=sessions[player]; if not s then return end
  local r=recipes[s.recipe]
- Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, recipes=recipes, inventory=s.inventory, timeLeft=math.max(0,s.deadline-os.clock()), upgrade=s.upgrade, upgradeCost=(s.upgrade+1)*50})
+ local customers={}
+ for index,customer in ipairs(s.queue) do table.insert(customers,{id=customer.id,name=customer.name,order=index==1 and recipes[customer.recipe].name or nil}) end
+ Remote:FireClient(player,"state",{coins=s.coins, served=s.served, customer=s.customer, customerId=s.customerId, customers=customers, order=r.name, ingredients=r.ingredients, selected=s.selected, message=message or "Choose two ingredients, then brew.", canServe=s.brewed, brewing=s.brewing or false, brewTimeLeft=s.brewing and math.max(0,s.brewEndsAt-os.clock()) or 0, recipes=recipes, inventory=s.inventory, timeLeft=math.max(0,s.deadline-os.clock()), upgrade=s.upgrade, upgradeCost=(s.upgrade+1)*50})
+end
+local function addCustomer(s)
+ s.nextCustomerId=(s.nextCustomerId or 0)+1
+ local used={}
+ for _,customer in ipairs(s.queue) do used[customer.name]=true end
+ local available={}
+ for _,name in ipairs(names) do if not used[name] then table.insert(available,name) end end
+ table.insert(s.queue,{id=s.nextCustomerId,name=available[rng:NextInteger(1,#available)],recipe=rng:NextInteger(1,#recipes)})
 end
 local function newCustomer(s,player)
- if player then restoreSelected(player,s) end
- s.customerId=(s.customerId or 0)+1
- s.customer=names[rng:NextInteger(1,#names)]
- s.recipe=rng:NextInteger(1,#recipes)
- s.selected={}; s.brewed=false; s.deadline=os.clock()+WAIT_SECONDS+s.upgrade*20
+ if player then restoreSelected(player,s); removePotion(player) end
+ if not s.queue then s.queue={} else table.remove(s.queue,1) end
+ while #s.queue<CUSTOMER_COUNT do addCustomer(s) end
+ local customer=s.queue[1]
+ s.customerId=customer.id; s.customer=customer.name; s.recipe=customer.recipe
+ s.selected={}; s.brewed=false; s.brewing=false; s.deadline=os.clock()+WAIT_SECONDS+s.upgrade*20
 end
 -- Brewing is triggered only by the table prompt, never by a client remote.
 local brewingPrompt=Instance.new("ProximityPrompt")
-brewingPrompt.Name="BrewPotion"; brewingPrompt.ActionText="Add held ingredient / brew"; brewingPrompt.ObjectText="Cauldron"
+brewingPrompt.Name="BrewPotion"; brewingPrompt.ActionText="Add ingredient"; brewingPrompt.ObjectText="Cauldron"
 brewingPrompt.KeyboardKeyCode=Enum.KeyCode.E; brewingPrompt.HoldDuration=1.5; brewingPrompt.MaxActivationDistance=8; brewingPrompt.RequiresLineOfSight=false; brewingPrompt.Parent=cauldron
 brewingPrompt.Triggered:Connect(function(player)
  local s=sessions[player]; if not s then return end
@@ -183,6 +242,7 @@ brewingPrompt.Triggered:Connect(function(player)
   local name=s.customer; newCustomer(s,player); snapshot(player,name.." ran out of patience and left. A new customer has arrived!"); return
  end
  if s.brewed then snapshot(player,"Your potion is ready. Serve it to your customer!"); return end
+ if s.brewing then return end
  local held=player.Character and player.Character:FindFirstChildOfClass("Tool")
  local ingredient=held and held:GetAttribute("PotionIngredient")
  if ingredient and s.inventory[ingredient] and s.inventory[ingredient]>0 then
@@ -193,8 +253,16 @@ brewingPrompt.Triggered:Connect(function(player)
  if #s.selected~=2 then snapshot(player,"Equip an ingredient from your backpack, then hold E at the cauldron."); return end
  local needed=recipes[s.recipe].ingredients
  local correct=(s.selected[1]==needed[1] and s.selected[2]==needed[2]) or (s.selected[1]==needed[2] and s.selected[2]==needed[1])
- if correct then s.brewed=true; snapshot(player,"Perfect! Your potion is ready to serve.")
- else s.selected={}; snapshot(player,"That combination fizzled! Check the recipe and try again.") end
+ s.brewing=true
+ s.brewEndsAt=os.clock()+BREW_SECONDS
+ local customerId=s.customerId
+ snapshot(player,"Brewing your potion... Please wait "..BREW_SECONDS.." seconds.")
+ task.delay(BREW_SECONDS,function()
+  if sessions[player]~=s or s.customerId~=customerId or not s.brewing or os.clock()>=s.deadline then return end
+  s.brewing=false
+  if correct then s.brewed=true; givePotion(player,recipes[s.recipe]); snapshot(player,"Perfect! Your potion is in your backpack and ready to serve.")
+  else s.selected={}; snapshot(player,"That combination fizzled! Check the recipe and try again.") end
+ end)
 end)
 local function start(player)
  if sessions[player] then return end
@@ -202,9 +270,10 @@ local function start(player)
  local function rebuildTools(character)
   local backpack=player:WaitForChild("Backpack",10); if not backpack or sessions[player]~=s or player.Character~=character then return end
   for _,container in ipairs({backpack,character}) do
-   for _,tool in ipairs(container:GetChildren()) do if tool:IsA("Tool") and tool:GetAttribute("PotionIngredient") then tool:Destroy() end end
+   for _,tool in ipairs(container:GetChildren()) do if tool:IsA("Tool") and (tool:GetAttribute("PotionIngredient") or tool:GetAttribute("PotionOrder")) then tool:Destroy() end end
   end
   for name,count in pairs(s.inventory) do for _=1,count do giveIngredient(player,name) end end
+  if s.brewed then givePotion(player,recipes[s.recipe]) end
  end
  player.CharacterAdded:Connect(function(character) task.defer(rebuildTools,character) end)
  if player.Character then task.defer(rebuildTools,player.Character) end
@@ -230,17 +299,21 @@ Remote.OnServerEvent:Connect(function(player, action, value)
  end
  if action=="ready" then snapshot(player)
  elseif action=="upgrade" then
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-keeperTorso.Position).Magnitude>10 then return end
   local cost=(s.upgrade+1)*50
   if s.upgrade>=3 then snapshot(player,"Your customer lounge is fully upgraded!")
   elseif s.coins<cost then snapshot(player,"You need "..cost.." coins to upgrade the lounge.")
   else s.coins-=cost; s.upgrade+=1; s.deadline+=20; snapshot(player,"Lounge upgraded! Customers will wait 20 seconds longer.") end
  elseif action=="add" and not s.brewed then
   snapshot(player,"Equip the ingredient from your backpack and hold E at the cauldron to add it.")
- elseif action=="clear" and not s.brewed then
+ elseif action=="clear" and not s.brewed and not s.brewing then
   restoreSelected(player,s); snapshot(player,"Ingredients returned to your backpack.")
- elseif action=="serve" and s.brewed then
+ elseif action=="serve" then
+  if value~=s.customerId then return end
   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-  if not root or (root.Position-Vector3.new(0,2,3)).Magnitude>22 then snapshot(player,"Return to the shop counter to serve your customer."); return end
+  if not root or (root.Position-Vector3.new(0,4,7)).Magnitude>9 then snapshot(player,"Move closer to your customer to serve them."); return end
+  if not s.brewed then snapshot(player,"Brew your customer's potion before serving."); return end
   local reward=recipes[s.recipe].reward; local customer=s.customer
   s.coins+=reward; s.served+=1; newCustomer(s,player)
   snapshot(player,customer.." loved it! You earned "..reward.." coins. A new customer is here!")

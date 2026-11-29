@@ -30,10 +30,9 @@ local function label(text, size, position, dimensions, color)
 end
 local gold = Color3.fromRGB(225, 202, 148)
 local cream = Color3.fromRGB(249, 241, 220)
-local stars = label("✧    ·    ✦       ☾       ✦    ·    ✧", 25, UDim2.fromScale(.05,.12), UDim2.fromScale(.9,.08), gold)
 local eyebrow = label("A LITTLE MAGIC AWAITS", 14, UDim2.fromScale(.1,.25), UDim2.fromScale(.8,.05), gold)
 eyebrow.Font = Enum.Font.GothamBold
-local title = label("Moonlit\nPotion Shop", 48, UDim2.fromScale(.1,.31), UDim2.fromScale(.8,.24), cream)
+local title = label("Potion Shop\nSimulator", 48, UDim2.fromScale(.1,.31), UDim2.fromScale(.8,.24), cream)
 title.Font = Enum.Font.GothamBold; title.TextScaled = true
 local titleLimit = Instance.new("UITextSizeConstraint"); titleLimit.MaxTextSize = 60; titleLimit.MinTextSize = 20; titleLimit.Parent = title
 local subtitle = label("Gather ingredients. Brew a little magic.\nWelcome your next customer.", 18, UDim2.fromScale(.1,.57), UDim2.fromScale(.8,.1), Color3.fromRGB(201, 216, 195))
@@ -43,7 +42,7 @@ play.Size = UDim2.new(.6,0,0,54); play.BackgroundColor3 = gold; play.TextColor3 
 play.Text = "OPEN THE SHOP"; play.Font = Enum.Font.GothamBold; play.TextSize = 17; play.Parent = backdrop
 local limit = Instance.new("UISizeConstraint"); limit.MaxSize = Vector2.new(280,54); limit.Parent = play
 local round = Instance.new("UICorner"); round.CornerRadius = UDim.new(0,8); round.Parent = play
-local footer = label("✦  Your cozy little shop in the woods  ✦", 13, UDim2.fromScale(.1,.91), UDim2.fromScale(.8,.05), Color3.fromRGB(155, 176, 154))
+local footer = label("Your cozy little shop in the woods", 13, UDim2.fromScale(.1,.91), UDim2.fromScale(.8,.05), Color3.fromRGB(155, 176, 154))
 
 local started = false
 play.Activated:Connect(function()

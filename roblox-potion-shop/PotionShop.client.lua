@@ -21,7 +21,7 @@ local score=label(frame,"",14,UDim2.new(.60,0,.03,0),UDim2.new(.36,0,.06,0)); sc
 local customer=label(frame,"",22,UDim2.new(.05,0,.11,0),UDim2.new(.9,0,.08,0)); customer.Font=Enum.Font.GothamBold; customer.TextScaled=true
 local order=label(frame,"",16,UDim2.new(.06,0,.2,0),UDim2.new(.88,0,.08,0))
 local hint=label(frame,"",14,UDim2.new(.06,0,.29,0),UDim2.new(.88,0,.08,0),Color3.fromRGB(211,195,152))
-local shelf=label(frame,"YOUR INGREDIENTS • FIND MORE OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold
+local shelf=label(frame,"YOUR INGREDIENTS • FIND MORE OUTSIDE",13,UDim2.new(.05,0,.38,0),UDim2.new(.9,0,.05,0),Color3.fromRGB(177,199,172)); shelf.Font=Enum.Font.GothamBold; shelf.TextScaled=true
 local ingredients={{"Moonflower","🌼"},{"Berry","🫐"},{"Mint","🌿"},{"Mushroom","🍄"},{"Crystal","💎"}}
 local ingredientButtons={}
 for i,item in ipairs(ingredients) do
@@ -33,6 +33,8 @@ for i,item in ipairs(ingredients) do
 end
 local selected=label(frame,"",16,UDim2.new(.05,0,.59,0),UDim2.new(.9,0,.07,0)); selected.Font=Enum.Font.GothamBold
 local message=label(frame,"",14,UDim2.new(.07,0,.67,0),UDim2.new(.86,0,.1,0),Color3.fromRGB(236,218,170))
+local upgrade=button(frame,"Upgrade lounge",UDim2.new(.25,0,.925,0),UDim2.new(.5,0,.055,0),Color3.fromRGB(90,78,107)); upgrade.TextSize=13
+upgrade.Activated:Connect(function() remote:FireServer("upgrade") end)
 local clear=button(frame,"Clear",UDim2.new(.07,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(75,83,75))
 local brew=button(frame,"Brew potion",UDim2.new(.375,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(151,118,72))
 local serve=button(frame,"Serve customer",UDim2.new(.68,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(91,130,88))
@@ -57,6 +59,11 @@ task.spawn(function()
   task.wait(.2)
  end
 end)
+local guide=label(gui,"🌼 West: Moonflower   •   🫐 East: Berry   •   🌿 North: Mint\n🍄 South: Mushroom   •   💎 Southeast: Crystal",13,UDim2.new(.5,-240,1,-72),UDim2.fromOffset(480,55),Color3.fromRGB(255,245,215)); guide.BackgroundColor3=Color3.fromRGB(32,43,38); guide.BackgroundTransparency=.15; guide.TextWrapped=true; corner(guide,8)
+local guideSize=Instance.new("UISizeConstraint"); guideSize.MaxSize=Vector2.new(480,55); guideSize.Parent=guide
+guide.Size=UDim2.new(.9,0,0,55); guide.AnchorPoint=Vector2.new(.5,1); guide.Position=UDim2.new(.5,0,1,-12)
+local function updateGuideVisibility() guide.Visible=not frame.Visible end
+frame:GetPropertyChangedSignal("Visible"):Connect(updateGuideVisibility); updateGuideVisibility()
 local npc, lastCustomerId
 local npcFolder=Instance.new("Folder"); npcFolder.Name="MyPotionCustomers"; npcFolder.Parent=workspace
 local function makePart(model,name,size,offset,color)
@@ -102,6 +109,7 @@ remote.OnClientEvent:Connect(function(kind,s)
  if s.customerId~=lastCustomerId then lastCustomerId=s.customerId; showCustomer(s) end
  timerEnd=os.clock()+s.timeLeft
  for _,item in ipairs(ingredients) do ingredientButtons[item[1]].Text=item[2].."\n"..item[1].." ×"..(s.inventory[item[1]] or 0) end
+ upgrade.Text=s.upgrade>=3 and "Lounge fully upgraded" or ("Upgrade lounge: "..s.upgradeCost.." coins (+20s)")
  score.Text="🪙 "..s.coins.."   •   Served "..s.served
  customer.Text="☻  "..s.customer.." is at the counter!"
  order.Text='“Could I have a '..s.order..', please?”'

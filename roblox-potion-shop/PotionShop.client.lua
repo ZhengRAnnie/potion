@@ -36,10 +36,10 @@ local message=label(frame,"",14,UDim2.new(.07,0,.67,0),UDim2.new(.86,0,.1,0),Col
 local upgrade=button(frame,"Upgrade lounge",UDim2.new(.25,0,.925,0),UDim2.new(.5,0,.055,0),Color3.fromRGB(90,78,107)); upgrade.TextSize=13
 upgrade.Activated:Connect(function() remote:FireServer("upgrade") end)
 local clear=button(frame,"Clear",UDim2.new(.07,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(75,83,75))
-local brew=button(frame,"Brew potion",UDim2.new(.375,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(151,118,72))
+local brew=button(frame,"Hold E at table",UDim2.new(.375,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(151,118,72))
 local serve=button(frame,"Serve customer",UDim2.new(.68,0,.8,0),UDim2.new(.25,0,.105,0),Color3.fromRGB(91,130,88))
 clear.Activated:Connect(function() remote:FireServer("clear") end)
-brew.Activated:Connect(function() remote:FireServer("brew") end)
+brew.Activated:Connect(function() message.Text="Select two ingredients, hide the shop panel, then hold E at the brewing table." end)
 serve.Activated:Connect(function() remote:FireServer("serve") end)
 -- A client-local customer lets each player see their own order without crowding
 -- other players' counters. The server remains responsible for orders and coins.
@@ -138,9 +138,10 @@ remote.OnClientEvent:Connect(function(kind,s)
  score.Text="🪙 "..s.coins.."   •   Served "..s.served
  customer.Text="☻  "..s.customer.." is at the counter!"
  order.Text='“Could I have a '..s.order..', please?”'
- hint.Text="Recipe: "..table.concat(s.ingredients,"  +  ")
+ hint.Text="Recipe: "..table.concat(s.ingredients,"  +  ").."  •  Brew at the shop table"
  selected.Text="Cauldron:  "..(#s.selected>0 and table.concat(s.selected,"  +  ") or "empty")
  message.Text=s.message
  serve.BackgroundColor3=s.canServe and Color3.fromRGB(91,150,88) or Color3.fromRGB(67,78,65)
 end)
 remote:FireServer("ready")
+
